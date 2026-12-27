@@ -3,7 +3,7 @@
 
   function getRandomFile($dir)
   {
-     $files = glob($dir . "/*.*");
+     $files = glob($dir . "/*.gif");
      $file = array_rand($files);
      return $files[$file];
   }
