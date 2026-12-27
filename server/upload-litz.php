@@ -44,7 +44,26 @@ function uploadImage($inputPassword, $imageObj) {
          throw new Exception("Tuet mer leid, irgend en random error isch uftrete. Häts di halt trotzdem glitzt.");
     }
 
+    createWebp($targetFile);
+
     return $targetName;
+}
+
+// public/assets/.htaccess serves <name>.gif.webp under the .gif URL. Best
+// effort: without it, the GIF itself is served.
+function createWebp($gifFile) {
+    if (!function_exists('exec')) {
+        return;
+    }
+
+    $tmpFile = $gifFile . ".tmp";
+    exec("gif2webp -quiet -lossy -q 60 " . escapeshellarg($gifFile) . " -o " . escapeshellarg($tmpFile) . " 2>&1", $output, $exitCode);
+
+    if ($exitCode === 0 && filesize($tmpFile) < filesize($gifFile)) {
+        rename($tmpFile, $gifFile . ".webp");
+    } elseif (file_exists($tmpFile)) {
+        unlink($tmpFile);
+    }
 }
 
 try

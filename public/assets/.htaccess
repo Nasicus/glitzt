@@ -8,7 +8,7 @@
   </FilesMatch>
 </IfModule>
 
-# Serve <name>.gif.webp (see scripts/litz-webp.sh) under the .gif URL.
+# Serve <name>.gif.webp (see server/upload-litz.php) under the .gif URL.
 AddType image/webp .webp
 <IfModule mod_rewrite.c>
   RewriteEngine On
