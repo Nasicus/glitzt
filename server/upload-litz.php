@@ -3,28 +3,12 @@ header('Access-Control-Allow-Origin: *');
 
 $password = "<da musch dis super sicherheits pw setze bevor das uf dä server tuesch>";
 
-function getGUID(){
-    if (function_exists('com_create_guid')){
-        return com_create_guid();
-    }else{
-        mt_srand((double)microtime()*10000);//optional for php 4.2.0 and up.
-        $charid = strtoupper(md5(uniqid(rand(), true)));
-        $hyphen = chr(45);// "-"
-        $uuid = substr($charid, 0, 8).$hyphen
-                 .substr($charid, 8, 4).$hyphen
-                 .substr($charid,12, 4).$hyphen
-                 .substr($charid,16, 4).$hyphen
-                 .substr($charid,20,12);
-        return $uuid;
-    }
-}
-
 function isNullOrEmptyString($question){
     return (!isset($question) || trim($question)==='');
 }
 
 function uploadImage($inputPassword, $imageObj) {
-    if ($inputPassword != $GLOBALS['password']) {
+    if (!hash_equals($GLOBALS['password'], $inputPassword)) {
         throw new Exception("Falsches Passwort du Honk! Häts di halt glitzt.");
     }
 
@@ -41,19 +25,19 @@ function uploadImage($inputPassword, $imageObj) {
         throw new Exception("S'File isch z'gross. Glitzt.");
     }
 
-    $check = getimagesize($imageObj["tmp_name"]);
+    $check = @getimagesize($imageObj["tmp_name"]);
     if($check === false) {
         throw new Exception("Wetsch mi verarsche? Das isch gar keis Bild. En Litz direkt id Pfrässi git das!");
     }
 
-    $imageFileType = pathinfo($imageObj["name"], PATHINFO_EXTENSION);
+    $imageFileType = strtolower(pathinfo($imageObj["name"], PATHINFO_EXTENSION));
 
     $allowedExtensions = array('gif');
     if(!in_array($imageFileType, $allowedExtensions)) {
          throw new Exception("Du Hornochs numme " . implode(',', $allowedExtensions) . " sind erlaubt. Und Zack häts di glitzt.");
     }
 
-    $targetName = getGUID() . "." . $imageFileType;
+    $targetName = strtoupper(bin2hex(random_bytes(16))) . "." . $imageFileType;
     $targetFile = $targetDir . $targetName;
 
     if (!move_uploaded_file($imageObj["tmp_name"], $targetFile)) {
@@ -65,7 +49,7 @@ function uploadImage($inputPassword, $imageObj) {
 
 try
 {
-    echo uploadImage($_REQUEST["password"], $_FILES["image"]);
+    echo uploadImage((string)($_POST["password"] ?? ""), $_FILES["image"]);
 } catch (Exception $ex) {
     header("HTTP/1.1 500 Internal Server Error");
     echo $ex->getMessage();

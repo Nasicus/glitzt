@@ -1,66 +1,57 @@
-import { FC, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { FC, useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { getServerBaseUrl } from "./urlUtils.ts";
 import { Separator } from "./Separator.tsx";
-import { useLitzRedirector } from "./useLitzRedirector.tsx";
 import s from "./Litzer.module.css";
 
 const fallbackImageId = "litz1.gif";
-
-function litzUrl(imageId: string) {
-  return `${getServerBaseUrl()}/assets/litzes/${imageId}`;
-}
 
 export const Litzer: FC<{
   name?: string;
   prefix?: string;
   imageId?: string;
-}> = ({ name = "🤦", imageId: imageIdToDisplay, prefix: originalPrefix }) => {
-  const litzMessage = useMemo(() => getMessage(), [name, originalPrefix]);
-  const [getNextImage, setGetNextImage] = useState(!imageIdToDisplay);
-  // The currently *displayed* GIF URL. Swapping `<img src>` mid-animation
-  // freezes the old GIF on whatever frame it was on (or appears to rewind it,
-  // depending on the browser) until the new one is decoded. So we preload the
-  // next GIF in memory and only flip the visible src once it's ready.
-  const [displayedSrc, setDisplayedSrc] = useState<string | undefined>(
-    imageIdToDisplay ? litzUrl(imageIdToDisplay) : undefined,
-  );
+}> = ({ name = "🤦", prefix, imageId }) => {
+  const navigate = useNavigate();
+  const [isPicking, setIsPicking] = useState(false);
+  // Swapping `<img src>` mid-animation freezes the old GIF until the new one is
+  // decoded, so the old one stays visible until the next is loaded. The very
+  // first GIF has nothing to replace and renders progressively.
+  const [loadedImageId, setLoadedImageId] = useState<string>();
+  const visibleImageId = loadedImageId ?? imageId;
+  const litzMessage = getMessage();
 
   useEffect(() => {
-    initializeImageId().then(null);
-  }, [getNextImage]);
+    if (imageId) return;
 
-  const redirectToNextImage = useLitzRedirector(
-    name,
-    originalPrefix,
-    imageIdToDisplay,
-  );
+    // index.php already picked and preloads a litz for the first paint.
+    const preloaded = window.__INITIAL_LITZ__;
+    window.__INITIAL_LITZ__ = undefined;
+    if (preloaded) {
+      showImage(preloaded);
+    } else {
+      showRandomImage();
+    }
+  }, [imageId]);
 
   useEffect(() => {
-    if (!imageIdToDisplay) return;
-    const next = litzUrl(imageIdToDisplay);
+    if (!imageId) return;
     const preloader = new Image();
-    let cancelled = false;
-    preloader.onload = () => {
-      if (!cancelled) setDisplayedSrc(next);
-    };
-    preloader.onerror = () => {
-      if (!cancelled) redirectToNextImage(fallbackImageId);
-    };
-    preloader.src = next;
+    preloader.onload = () => setLoadedImageId(imageId);
+    preloader.onerror = () => showImage(fallbackImageId);
+    preloader.src = litzUrl(imageId);
     return () => {
-      cancelled = true;
+      preloader.onload = preloader.onerror = null;
     };
-  }, [imageIdToDisplay]);
+  }, [imageId]);
 
   return (
     <div className={s.host}>
       <h1>{litzMessage}</h1>
       <div className={s.imageWrapper}>
-        {displayedSrc && (
+        {visibleImageId && (
           <img
             className={s.image}
-            src={displayedSrc}
+            src={litzUrl(visibleImageId)}
             alt={litzMessage}
             width={480}
             height={270}
@@ -71,10 +62,8 @@ export const Litzer: FC<{
       <div className={s.links}>
         <button
           className={s.button}
-          disabled={getNextImage}
-          onClick={() => {
-            setGetNextImage(true);
-          }}
+          disabled={isPicking}
+          onClick={showRandomImage}
         >
           Es anders Bild
         </button>
@@ -93,43 +82,37 @@ export const Litzer: FC<{
       return "Mich häts glitzt!";
     }
 
-    const prefix = originalPrefix === "👩" ? "D'" : originalPrefix || "Dä ";
-    return `${startWithUpper(prefix)}${startWithUpper(name)} häts glitzt!`;
+    const article = prefix === "👩" ? "D'" : prefix || "Dä ";
+    return `${startWithUpper(article)}${startWithUpper(name)} häts glitzt!`;
   }
 
-  async function initializeImageId() {
-    if (!getNextImage) {
-      return;
-    }
-
-    // On first paint of `/`, index.php has already picked a litz and started a
-    // `<link rel="preload">` for it — use that instead of doing a fetch round
-    // trip. Only consume it when this Litzer has no imageId yet; if the URL
-    // already names a litz, the global matches the current one and using it
-    // would no-op the redirect, so "another image" would fail silently on the
-    // first click.
-    if (!imageIdToDisplay && window.__INITIAL_LITZ__) {
-      const preloaded = window.__INITIAL_LITZ__;
-      window.__INITIAL_LITZ__ = undefined;
-      setGetNextImage(false);
-      redirectToNextImage(preloaded);
-      return;
-    }
-
+  async function showRandomImage() {
+    setIsPicking(true);
     try {
-      const nextImageId = await fetch(
+      const response = await fetch(
         `${getServerBaseUrl()}/server/random-litz.php`,
-      ).then((r) => r.json());
-
-      setGetNextImage(false);
-      redirectToNextImage(nextImageId);
+      );
+      showImage(await response.json());
     } catch (err) {
-      setGetNextImage(false);
-      redirectToNextImage(fallbackImageId);
-      console.error(`Failed to load image: ${JSON.stringify(err)}`);
+      console.error("Failed to pick a litz:", err);
+      showImage(fallbackImageId);
     }
+    setIsPicking(false);
+  }
+
+  function showImage(newImageId: string) {
+    if (newImageId === imageId) return;
+
+    const segments = prefix ? [prefix, name, newImageId] : [name, newImageId];
+    navigate(`/${segments.map(encodeURIComponent).join("/")}`, {
+      replace: !imageId,
+    });
   }
 };
+
+function litzUrl(imageId: string) {
+  return `${getServerBaseUrl()}/assets/litzes/${imageId}`;
+}
 
 function startWithUpper(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1);

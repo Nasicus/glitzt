@@ -1,5 +1,4 @@
-import { FC, useState } from "react";
-import { FileUploader } from "react-drag-drop-files";
+import { ChangeEvent, FC, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getServerBaseUrl } from "./urlUtils.ts";
 import s from "./Uplitzer.module.css";
@@ -18,13 +17,11 @@ export const Uplitzer: FC = () => {
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
-      <FileUploader
-        handleChange={handleChange}
-        name="file"
-        types={["GIF"]}
-        label="Wähl es Litz Bild us..."
-        hoverTitle="jetzt musch loslah!"
-        maxSize={12}
+      <input
+        type="file"
+        accept="image/gif"
+        aria-label="Wähl es Litz Bild us..."
+        onChange={handleFileChange}
       />
       <Link className={s.link} to="/">
         Ok ha gnueg gwürgt - zrug zum litze!
@@ -32,8 +29,10 @@ export const Uplitzer: FC = () => {
     </div>
   );
 
-  async function handleChange(fileOrFiles: File | File[]) {
-    const file = Array.isArray(fileOrFiles) ? fileOrFiles[0] : fileOrFiles;
+  async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
     const data = new FormData();
     data.append("image", file);
     data.append("password", password);

@@ -10,7 +10,7 @@
 
   $imagePath = getRandomFile("../assets/litzes");
 
-  if ($_GET["asImage"] == "true") {
+  if (($_GET["asImage"] ?? "") == "true") {
     $fp = fopen($imagePath, 'rb');
 
     header("Content-Type: image/gif");

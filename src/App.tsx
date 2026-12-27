@@ -1,14 +1,9 @@
-import { FC, lazy, Suspense } from "react";
+import { FC } from "react";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { GithubFork } from "./GithubFork.tsx";
 import { Litzer } from "./Litzer.tsx";
 import { LitzerWrapper } from "./LitzerWrapper";
-
-// Uplitzer is only reached at /würg and pulls in react-drag-drop-files, so we
-// keep it out of the main bundle.
-const Uplitzer = lazy(() =>
-  import("./Uplitzer.tsx").then((m) => ({ default: m.Uplitzer })),
-);
+import { Uplitzer } from "./Uplitzer.tsx";
 
 const router = createBrowserRouter([
   {
@@ -25,11 +20,7 @@ const router = createBrowserRouter([
   },
   {
     path: "würg",
-    element: (
-      <Suspense fallback={null}>
-        <Uplitzer />
-      </Suspense>
-    ),
+    element: <Uplitzer />,
   },
   {
     path: "*",
