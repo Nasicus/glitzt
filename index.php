@@ -51,7 +51,60 @@ if ($imageId !== null) {
     $template = str_replace('</head>', $injection . '</head>', $template);
 }
 
+// Crawlers and link previews don't run our JS, so they get the message here.
+// Hardcoded host: never trust the Host header for canonical URLs.
+$baseUrl = 'https://xn--es-ht-wieder-eine-glitzt-tbc.ch';
+$esc = fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+[$name, $message] = litzMessage($segments);
+$tags = '';
+if ($name === '🤦') {
+    $tags .= "    <link rel=\"canonical\" href=\"$baseUrl/\" />\n";
+} else {
+    // Anyone can make a page about any name; those don't belong in Google.
+    $tags .= "    <meta name=\"robots\" content=\"noindex\" />\n";
+}
+if (!$isUploader) {
+    if ($name !== '🤦') {
+        $template = preg_replace_callback('~<title>.*?</title>~s', fn() => '<title>' . $esc($message) . '</title>', $template);
+    }
+    $og = [
+        'og:type' => 'website',
+        'og:locale' => 'de_CH',
+        'og:url' => $baseUrl . $path,
+        'og:title' => $message,
+        'og:description' => 'Wer häts glitzt? Zeig mit emänä GIF, wers glitzt hät.',
+    ];
+    if ($imageId !== null) {
+        $og['og:image'] = $baseUrl . '/server/preview.php?litz=' . rawurlencode($imageId);
+        $og['og:image:type'] = 'image/jpeg';
+    }
+    foreach ($og as $property => $content) {
+        $tags .= "    <meta property=\"$property\" content=\"" . $esc($content) . "\" />\n";
+    }
+    $tags .= "    <meta name=\"twitter:card\" content=\"summary_large_image\" />\n";
+}
+$template = str_replace('</head>', $tags . '  </head>', $template);
+
 header('Content-Type: text/html; charset=utf-8');
 // Content varies per request (random pick) — never cache.
 header('Cache-Control: no-store');
 echo $template;
+
+// Keep in sync with the routes in App.tsx and getMessage() in Litzer.tsx.
+function litzMessage(array $segments): array {
+    $prefix = '';
+    $name = $segments[0] !== '' && count($segments) <= 3 ? $segments[0] : '🤦';
+    if (count($segments) === 3 || (count($segments) === 2 && !str_ends_with($segments[1], '.gif'))) {
+        [$prefix, $name] = $segments;
+    }
+
+    if ($name === '🤦' || $name === '👩') {
+        return [$name, "S'hät wieder " . ($name === '👩' ? 'eini' : 'eine') . ' glitzt!'];
+    }
+    if ($name === 'mich') {
+        return [$name, 'Mich häts glitzt!'];
+    }
+    $article = $prefix === '👩' ? "D'" : ($prefix ?: 'Dä ');
+    return [$name, ucfirst($article) . ucfirst($name) . ' häts glitzt!'];
+}

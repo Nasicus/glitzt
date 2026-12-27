@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
-Disallow: /würg
+Allow: /server/preview.php
 Disallow: /server/

@@ -5,6 +5,10 @@ DirectoryIndex index.php index.html
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
+  # THE_REQUEST keeps the raw encoding, else Apache answers names with %3F with 403.
+  RewriteCond %{HTTP_HOST} ^www\. [NC]
+  RewriteCond %{THE_REQUEST} "\s(/[^?\s]*)"
+  RewriteRule ^ https://xn--es-ht-wieder-eine-glitzt-tbc.ch%1 [R=301,L,NE]
   RewriteRule ^index\.php$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
